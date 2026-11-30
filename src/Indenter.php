@@ -92,8 +92,8 @@ class Indenter
         $this->temporary_replacements_source = [];
         $this->temporary_replacements_inline = [];
 
-        // Remove trailing spaces
-        $input = preg_replace('/\h+$/m', '', $input);
+        // Remove trailing spaces (unicode-safe: without /u the A0 byte of U+00A0 etc. would be stripped, producing invalid UTF-8)
+        $input = preg_replace('/\h+$/mu', '', $input);
 
         $count = 0; // keep!
         // Dindent does not touch `<pre|textarea>` body. Instead, it temporary removes it from the code, indents the input, and restores the body.
@@ -153,15 +153,17 @@ class Indenter
         $input = preg_replace('/^ /m', '', $input);
 
         $count = 0; // keep!
-        // Temporary remove inline elements
+        // Temporary remove inline elements; keep a single pre/post space only where the source had whitespace
         $input = preg_replace_callback(
-            '/\s*(?<elm><(' . implode('|', $this->inline_elements) . ')[^>]*>)\s*(?<str>[^<]*?)\s*(?<clt><\/\2>)\s*/i',
+            '/(?<pre>\s*)(?<elm><(?<tag>' . implode('|', $this->inline_elements) . ')[^>]*>)(?<lead>\s*)(?<str>[^<]*?)(?<trail>\s*)(?<clt><\/\k<tag>>)(?<post>\s*)/i',
             function ($match) use (&$count): string {
                 if (empty($match['str'])) {
                     return $match[0];
                 }
-                $this->temporary_replacements_inline[] = sprintf(' %s%s%s ', $match['elm'], $match['str'], $match['clt']);
-                return 'ᐃᐃᐃ' . $count++ . 'ᐃᐃᐃ';
+                $this->temporary_replacements_inline[] = sprintf('%s%s%s', $match['elm'], $match['str'], $match['clt']);
+                return ($match['pre'] !== '' || $match['lead'] !== '' ? ' ' : '')
+                    . 'ᐃᐃᐃ' . $count++ . 'ᐃᐃᐃ'
+                    . ($match['trail'] !== '' || $match['post'] !== '' ? ' ' : '');
             },
             $input,
         );
@@ -281,8 +283,9 @@ class Indenter
             );
         }
 
-        // Remove empty space inside & between tags
-        $output = preg_replace('/(<[^>]+>) (?=<)/', '$1', $output);
+        // Remove insignificant whitespace: after an opening tag or before a closing tag
+        $output = preg_replace('/(<[a-z][^>]*(?<!\/)>) (?=<)/i', '$1', $output);
+        $output = preg_replace('/(>) (?=<\/)/', '$1', $output);
 
         // Restore `<pre|textarea>`.
         if (!empty($this->temporary_replacements_format)) {

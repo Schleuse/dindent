@@ -70,6 +70,18 @@ class IndenterTest extends \PHPUnit\Framework\TestCase
             ],
         ];
     }
+  
+    public function testIndentKeepsTrailingMultibyteCharactersIntact(): void
+    {
+        $indenter = new \Gajus\Dindent\Indenter();
+
+        // `à` (C3 A0) or U+00A0 (C2 A0) at the end of a line must not be half-stripped into invalid UTF-8
+        $indented = $indenter->indent("<p>a\u{00A0}b\u{00A0}\nà\n</p>");
+
+        $this->assertTrue(mb_check_encoding($indented, 'UTF-8'));
+        $this->assertStringContainsString("a\u{00A0}b", $indented);
+        $this->assertStringContainsString('à', $indented);
+    }
 
     #[DataProvider('reusedInstanceProvider')]
     public function testIndentResetsTemporaryReplacementsBetweenCalls(
@@ -139,11 +151,11 @@ class IndenterTest extends \PHPUnit\Framework\TestCase
         return [
             'space between two inline elements' => [
                 '<p><b>a</b> <i>b</i></p>',
-                '<p><b>a</b>  <i>b</i></p>',
+                '<p><b>a</b> <i>b</i></p>',
             ],
             'space between inline elements in text' => [
                 '<p>Hello <b>world</b> <i>again</i></p>',
-                '<p>Hello <b>world</b>  <i>again</i></p>',
+                '<p>Hello <b>world</b> <i>again</i></p>',
             ],
             'whitespace inside inline element' => [
                 '<p>a<span> x </span>b</p>',
