@@ -304,7 +304,17 @@ class Indenter
         // Restore `<script|style>` & `<!-- -->`
         if (!empty($this->temporary_replacements_source)) {
             foreach (array_reverse($this->temporary_replacements_source, true) as $i => $original) {
-                $output = preg_replace('/( +)?(<[^>]+>?)?ᐄᐄᐄ' . $i . 'ᐄᐄᐄ/m', preg_replace('/^/m', '\\$1', '$2' . $original['str']) . (!empty($original['lf']) ? "\n$1" : ''), $output);
+                $output = preg_replace_callback(
+                    '/( +)?(<[^>]+>?)?ᐄᐄᐄ' . $i . 'ᐄᐄᐄ/m',
+                    function ($match) use ($original): string {
+                        $indent = $match[1] ?? '';
+                        // Prefix every line with the placeholder's indentation; content stays literal (no backreference interpretation)
+                        $body = preg_replace('/^/m', $indent, ($match[2] ?? '') . $original['str']);
+
+                        return $body . (!empty($original['lf']) ? "\n" . $indent : '');
+                    },
+                    $output,
+                );
             }
         }
 
