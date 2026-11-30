@@ -70,7 +70,7 @@ class IndenterTest extends \PHPUnit\Framework\TestCase
             ],
         ];
     }
-  
+
     public function testIndentKeepsTrailingMultibyteCharactersIntact(): void
     {
         $indenter = new \Gajus\Dindent\Indenter();
