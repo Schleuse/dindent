@@ -35,6 +35,42 @@ class IndenterTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($expected_output, $indented);
     }
 
+    #[DataProvider('protectedContentProvider')]
+    public function testIndentKeepsProtectedContentLiteral(string $input, string $needle): void
+    {
+        $indenter = new \Gajus\Dindent\Indenter();
+
+        // `$n`, `${n}` and `\` in protected content must not be treated as regex backreferences
+        $this->assertStringContainsString($needle, $indenter->indent($input));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function protectedContentProvider(): array
+    {
+        return [
+            'dollar backreference in pre' => [
+                '<div><pre>echo $1; $price = "$19.90";</pre></div>',
+                'echo $1; $price = "$19.90";',
+            ],
+            'backslash in pre' => [
+                '<div><pre>$path = "a\\\\b";</pre></div>',
+                '$path = "a\\\\b";',
+            ],
+            'dollar and backslash in script' => [
+                "<div>\n<script>const re = /\\d+/; let p = '\$20'; let q = `\${2}0`;</script>\n</div>",
+                "const re = /\\d+/; let p = '\$20'; let q = `\${2}0`;",
+            ],
+            'escape sequence in style' => [
+                "<div>\n<style>q::before { content: \"\\201C\"; }</style>\n</div>",
+                'content: "\\201C";',
+            ],
+            'dollar in comment' => [
+                '<div><!-- price is $1 or ${2} and a\\\\b --></div>',
+                'price is $1 or ${2} and a\\\\b',
+            ],
+        ];
+    }
+
     public function testIndentKeepsTrailingMultibyteCharactersIntact(): void
     {
         $indenter = new \Gajus\Dindent\Indenter();
